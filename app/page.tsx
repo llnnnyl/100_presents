@@ -1,65 +1,126 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useEffect } from "react";
+import Papa from "papaparse";
+import { useRouter } from "next/navigation";
+import MemoryNoise from "./components/MemoryNoise";
 
 export default function Home() {
+  const router = useRouter();
+
+  const [artist, setArtist] = useState("");
+  const [data, setData] = useState<any[]>([]);
+  const [result, setResult] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [active, setActive] = useState(false);
+
+  useEffect(() => {
+    fetch("/archive_summary.csv")
+      .then((res) => res.text())
+      .then((text) => {
+        const parsed = Papa.parse(text, {
+          header: true,
+          skipEmptyLines: true,
+        });
+
+        setData(parsed.data as any[]);
+        setLoading(false);
+      })
+      .catch(() => setLoading(false));
+  }, []);
+
+  const search = () => {
+    if (!artist.trim()) return;
+
+    const keyword = artist.trim().toLowerCase();
+
+    const filtered = data.filter((item: any) =>
+      (item.artist ?? "").toLowerCase().includes(keyword)
+    );
+
+    setResult(filtered);
+    setActive(true);
+
+    window.dispatchEvent(new Event("custom-search"));
+  };
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <main className="relative min-h-screen overflow-hidden bg-white">
+
+      {/* background */}
+      <div className="absolute inset-0 z-0">
+        <MemoryNoise />
+      </div>
+
+      <div className="absolute inset-0 bg-white/30 z-0" />
+
+      {/* UI */}
+      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center px-6 text-black">
+
+        {/* 🔥 타이틀 */}
+        <div className="text-center mb-14">
+
+          <h2 className="parasitype text-xs tracking-[0.35em] opacity-40 mb-3">
+            100 PRESENT MOMENTS
+          </h2>
+
+          <h1 className="sanjuk text-5xl tracking-[0.15em] font-light opacity-70">
+            100개의 현재
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+        </div>
+
+        {/* input */}
+        <input
+          value={artist}
+          onChange={(e) => setArtist(e.target.value)}
+          placeholder="작가명을 입력하세요"
+          className="w-full max-w-md border-b border-black/30 bg-transparent py-4 text-center outline-none placeholder-black/30"
+        />
+
+        <div
+          onClick={search}
+          className="mt-8 text-xs tracking-[0.25em] opacity-50 cursor-pointer hover:opacity-80 transition"
+        >
+          현재 검색
+        </div>
+
+        {loading && (
+          <p className="text-black/40 mt-6 text-xs">
+            loading...
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+        )}
+
+        {/* results */}
+        {active && (
+          <div className="mt-14 w-full max-w-md space-y-10">
+
+            {result.map((item: any, i: number) => (
+              <div
+                key={i}
+                onClick={() =>
+                  router.push(`/detail/${encodeURIComponent(item.artist)}`)
+                }
+                className="cursor-pointer transition-opacity duration-300 hover:opacity-50"
+              >
+                <p className="text-sm text-black/70">
+                  {item.artist || "unknown"}
+                </p>
+
+                <p className="text-xs text-black/30 mt-1">
+                  {item.location}
+                </p>
+
+                <p className="text-sm mt-4 text-black/80 leading-7 whitespace-pre-line">
+                  {item.feeling}
+                </p>
+              </div>
+            ))}
+
+          </div>
+        )}
+
+      </div>
+    </main>
   );
 }
